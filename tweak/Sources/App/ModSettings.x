@@ -30,6 +30,7 @@
 #import "Shared/CarPlay/CarPlay.h"
 #import "Shared/LiveActivity/LiveActivity.h"
 #import "Shared/ListeningStats/ListeningStats.h"
+#import "Shared/BulkUnlike/BulkUnlike.h"
 #import "Shared/StreamCounts/StreamCounts.h"
 #import "Shared/HeadGestures/HeadGestures.h"
 #import "Shared/HidePodcasts/HidePodcasts.h"
@@ -130,10 +131,13 @@ static UIViewController *modSettingsPage(void) {
     }
     SGModRow *carPlay = pageRow(@"CarPlay", @"car.fill", UIColor.systemTealColor, ^UIViewController *{ return SGCarPlaySettingsPage(); });
     carPlay.value = ^NSString *{ return SGCarPlaySummary(); };
+    SGModRow *bulkUnlike = pageRow(@"Bulk unlike", @"heart.slash.fill", UIColor.systemPinkColor, ^UIViewController *{ return SGBulkUnlikeSettingsPage(); });
+    bulkUnlike.value = ^NSString *{ return SGFlag(SGKeyBulkUnlike, NO) ? @"On" : @"Off"; };
     [features addObjectsFromArray:@[
         carPlay,
         pageRow(@"AirPods gestures", @"airpods", UIColor.systemCyanColor, ^UIViewController *{ return SGHeadGesturesSettingsPage(); }),
         pageRow(@"Listening stats", @"chart.bar.fill", UIColor.systemBlueColor, ^UIViewController *{ return SGListeningStatsPage(); }),
+        bulkUnlike,
     ]];
     [sections addObject:SGSection(nil, features)];
     [sections addObject:SGNotedSection(nil, @[
