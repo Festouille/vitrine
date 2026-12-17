@@ -673,6 +673,7 @@ static void fillSelectionCell(UITableViewCell *cell, NSString *title, NSString *
 }
 
 - (void)openArtistDetail:(UIButton *)sender {
+    if (_removing) return;
     NSUInteger row = (NSUInteger)sender.tag;
     if (row >= _filteredArtists.count) return;
     SGLikedArtistGroup *group = _filteredArtists[row];
