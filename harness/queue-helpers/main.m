@@ -5,6 +5,8 @@
 #import "Core/SGViewTree.h"
 #import "Shared/Player/ABLoop.h"
 #import "Shared/Player/QueueHelpers.h"
+#import "Shared/Player/SpeedPitch.h"
+#import "Shared/SpotifyPrefs/SpotifyPrefs.h"
 
 void SGHarnessTap(UIWindow *window, CGPoint point);
 
@@ -42,6 +44,13 @@ void SGHarnessTap(UIWindow *window, CGPoint point);
 @dynamic shufflingContext;
 @end
 
+@interface SGQueueSpotifyPreferences : NSObject
+@end
+
+@implementation SGQueueSpotifyPreferences
+- (NSInteger)playbackSpeed { return 200; }
+@end
+
 @interface SPTask : NSObject
 @end
 
@@ -63,6 +72,8 @@ void SGHarnessTap(UIWindow *window, CGPoint point);
 @implementation _TtC14Queue_ViewImpl19QueueViewController @end
 
 static SPTPlayerState *sg_state;
+static SPTPreferences *sg_spotifyPreferences;
+static double sg_speed = 1;
 static NSHashTable<id<SGPlayerStateObserver>> *sg_observers;
 static NSMutableArray<NSURL *> *sg_submissions;
 static NSString *sg_currentTrack = @"Midnight City";
@@ -70,6 +81,8 @@ static NSUInteger sg_plays, sg_menus, sg_reshuffles, sg_checks, sg_failures;
 
 SPTPlayerState *SGPlayerState(void) { return sg_state; }
 id SGPlayer(void) { return sg_state; }
+SPTPreferences *SGSpotifyPreferences(void) { return sg_spotifyPreferences; }
+double SGPlayerSpeed(void) { return sg_speed; }
 NSString *SGURIString(id uri) {
     if ([uri isKindOfClass:NSString.class]) return uri;
     if ([uri isKindOfClass:NSURL.class]) return ((NSURL *)uri).absoluteString;
@@ -251,10 +264,27 @@ static CGPoint centerInWindow(UIView *v) {
               @"end time includes the rest of the current track");
         sg_state.track = [SPTPlayerTrack new];
         sg_state.track.URI = @"spotify:episode:current";
+        sg_spotifyPreferences = (id)[SGQueueSpotifyPreferences new];
         sg_state.playbackSpeed = 2;
         expected = [NSDateFormatter localizedStringFromDate:[now dateByAddingTimeInterval:630]
                                                   dateStyle:NSDateFormatterNoStyle timeStyle:NSDateFormatterShortStyle];
-        check([SGQueueEndTimeText(sg_state, now) hasSuffix:expected], @"podcast speed applies only to the current item");
+        check([SGQueueEndTimeText(sg_state, now) hasSuffix:expected], @"Spotify's podcast speed does not affect queued songs");
+        sg_state.track.URI = @"spotify:track:current";
+        sg_state.playbackSpeed = sg_speed = 1.5;
+        SPTPlayerTrack *episode = [SPTPlayerTrack new];
+        episode.URI = [NSURL URLWithString:@"spotify:episode:queued"];
+        episode.metadata = @{@"duration": @"480000"};
+        report(@[a, episode, b]);
+        expected = [NSDateFormatter localizedStringFromDate:[now dateByAddingTimeInterval:640]
+                                                  dateStyle:NSDateFormatterNoStyle timeStyle:NSDateFormatterShortStyle];
+        check([SGQueueEndTimeText(sg_state, now) hasSuffix:expected],
+              @"queued songs use Speed and pitch and queued episodes combine it with Spotify's podcast speed");
+        check([SGQueueDurationText(sg_state) isEqualToString:@"About 17 min in queue"], @"queue duration ignores playback rates");
+        sg_spotifyPreferences = nil;
+        expected = [NSDateFormatter localizedStringFromDate:[now dateByAddingTimeInterval:800]
+                                                  dateStyle:NSDateFormatterNoStyle timeStyle:NSDateFormatterShortStyle];
+        check([SGQueueEndTimeText(sg_state, now) hasSuffix:expected], @"unknown podcast speed contributes no extra multiplier");
+        sg_speed = 1;
         sg_state.playbackSpeed = 1;
         sg_state.isPaused = YES;
         report(@[a, b]);

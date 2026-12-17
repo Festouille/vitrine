@@ -1,6 +1,8 @@
 #import "QueueHelpers.h"
 #import "ABLoop.h"
 #import "Settings/SGLocalize.h"
+#import "Shared/SpotifyPrefs/SpotifyPrefs.h"
+#import "SpeedPitch.h"
 #import <math.h>
 
 static NSArray *upcoming(SPTPlayerState *state) {
@@ -8,18 +10,19 @@ static NSArray *upcoming(SPTPlayerState *state) {
     return [future isKindOfClass:NSArray.class] ? future : nil;
 }
 
-static double queueMilliseconds(NSArray *future, NSUInteger *known) {
+static double queueMilliseconds(NSArray *future, double musicRate, double episodeRate, NSUInteger *known) {
     double milliseconds = 0;
     *known = 0;
     Class trackClass = NSClassFromString(@"SPTPlayerTrack");
-    for (id track in future) {
+    for (SPTPlayerTrack *track in future) {
         if (![track isKindOfClass:trackClass] || ![track respondsToSelector:@selector(metadata)]) continue;
-        NSDictionary *metadata = ((SPTPlayerTrack *)track).metadata;
+        NSDictionary *metadata = track.metadata;
         id value = [metadata isKindOfClass:NSDictionary.class] ? metadata[@"duration"] : nil;
         if (![value isKindOfClass:NSNumber.class] && ![value isKindOfClass:NSString.class]) continue;
         double duration = [value doubleValue];
         if (!isfinite(duration) || duration <= 0) continue;
-        milliseconds += duration;
+        BOOL episode = episodeRate != musicRate && [SGURIString(track.URI) hasPrefix:@"spotify:episode:"];
+        milliseconds += duration / (episode ? episodeRate : musicRate);
         (*known)++;
     }
     return milliseconds;
@@ -31,7 +34,7 @@ NSString *SGQueueDurationText(SPTPlayerState *state) {
     if (!future.count) return @"Queue is empty";
 
     NSUInteger known;
-    double milliseconds = queueMilliseconds(future, &known);
+    double milliseconds = queueMilliseconds(future, 1, 1, &known);
     if (!known || !isfinite(milliseconds)) return @"Queue duration unavailable";
     if (known < future.count) {
         if (milliseconds < 60000) return @"Total duration unavailable";
@@ -50,8 +53,12 @@ NSString *SGQueueEndTimeText(SPTPlayerState *state, NSDate *now) {
     double position = state.position, duration = state.duration, speed = state.playbackSpeed;
     if (!isfinite(position) || position < 0 || !isfinite(duration) || duration <= 0 || !isfinite(speed) || speed <= 0) return nil;
 
+    double musicRate = SGPlayerSpeed();
+    if (!isfinite(musicRate) || musicRate <= 0) musicRate = 1;
+    NSInteger podcastPercent = SGSpotifyPreferences().playbackSpeed;
+    double episodeRate = musicRate * (podcastPercent > 0 ? podcastPercent / 100.0 : 1);
     NSUInteger known;
-    double milliseconds = queueMilliseconds(future, &known);
+    double milliseconds = queueMilliseconds(future, musicRate, episodeRate, &known);
     double seconds = MAX(0, duration - position) / speed + milliseconds / 1000.0;
     if (known != future.count || !isfinite(seconds)) return nil;
 
