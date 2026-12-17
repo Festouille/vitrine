@@ -24,10 +24,19 @@ void SGHarnessTap(UIWindow *window, CGPoint point);
 
 @interface SPTPlayerState ()
 @property (nonatomic, readwrite) NSArray *future;
+@property (nonatomic, readwrite) BOOL isPaused, isPlaying, isLoading;
+@property (nonatomic, readwrite) double position, playbackSpeed, duration;
+@property (nonatomic, readwrite) SPTPlayerOptions *options;
 @end
 @implementation SPTPlayerState
-@dynamic track, sleepTimer, contextURI, options, isPaused, isPlaying, isLoading, position;
-@dynamic positionAsOfTimestamp, timestamp, playbackSpeed, duration, reverse;
+@dynamic track, sleepTimer, contextURI, positionAsOfTimestamp, timestamp, reverse;
+@end
+
+@interface SPTPlayerOptions ()
+@property (nonatomic, readwrite) BOOL repeatingContext, repeatingTrack;
+@end
+@implementation SPTPlayerOptions
+@dynamic shufflingContext;
 @end
 
 @interface SPTask : NSObject
@@ -149,6 +158,11 @@ static CGPoint centerInWindow(UIView *v) {
 
 - (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)options {
     sg_state = [SPTPlayerState new];
+    sg_state.isPlaying = YES;
+    sg_state.duration = 240;
+    sg_state.position = 60;
+    sg_state.playbackSpeed = 1;
+    sg_state.options = [SPTPlayerOptions new];
     sg_submissions = [NSMutableArray array];
     SPTPlayerTrack *a = [SPTPlayerTrack new], *b = [SPTPlayerTrack new];
     a.metadata = (id)@{@"duration": @300000};
@@ -161,6 +175,7 @@ static CGPoint centerInWindow(UIView *v) {
     UIView *root = self.queue.view;
     BOOL redesigned = SGRedesignedUI();
     BOOL enabled = [NSProcessInfo.processInfo.arguments containsObject:@"--on"];
+    BOOL endTime = [NSProcessInfo.processInfo.arguments containsObject:@"--end"];
     root.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     root.backgroundColor = redesigned ? [UIColor colorWithRed:0.075 green:0.071 blue:0.10 alpha:1] :
         [UIColor colorWithWhite:0.075 alpha:1];
@@ -206,15 +221,35 @@ static CGPoint centerInWindow(UIView *v) {
         [root layoutIfNeeded];
         static char durationKey;
         UILabel *duration = (UILabel *)SGFindIdentifier(root, @"spotifyglass.queue.durationLabel", &durationKey);
-        check(!enabled || [duration.text isEqualToString:@"About 9 min in queue"], @"duration excludes the playing track");
+        check(!enabled || endTime || [duration.text isEqualToString:@"About 9 min in queue"], @"duration excludes the playing track");
+        check(!endTime || [duration.text hasPrefix:@"Ends around "], @"end time is displayed when enabled");
         check(enabled || duration == nil, @"duration is off by default");
         check((self.reshuffle != nil) == enabled, @"reshuffle respects the switch");
         check(SGForcedFlagValue(@"ios-feature-queue.is_swipe_to_play_next_enabled") == nil, @"reshuffle does not force related flags");
         check([SGQueueDurationText(nil) isEqualToString:@"Queue duration unavailable"], @"unavailable queue is not zero");
+        NSDate *now = [NSDate dateWithTimeIntervalSince1970:1800000000];
+        NSString *expected = [NSDateFormatter localizedStringFromDate:[now dateByAddingTimeInterval:720]
+                                                            dateStyle:NSDateFormatterNoStyle timeStyle:NSDateFormatterShortStyle];
+        check([SGQueueEndTimeText(sg_state, now) isEqualToString:[@"Ends around " stringByAppendingString:expected]],
+              @"end time includes the rest of the current track");
+        sg_state.playbackSpeed = 2;
+        expected = [NSDateFormatter localizedStringFromDate:[now dateByAddingTimeInterval:360]
+                                                  dateStyle:NSDateFormatterNoStyle timeStyle:NSDateFormatterShortStyle];
+        check([SGQueueEndTimeText(sg_state, now) hasSuffix:expected], @"end time accounts for speed");
+        sg_state.playbackSpeed = 1;
+        sg_state.isPaused = YES;
+        report(@[a, b]);
+        check(!enabled || [duration.text isEqualToString:@"About 9 min in queue"], @"pausing shows the duration");
+        check(!SGQueueEndTimeText(sg_state, now), @"no estimate while paused");
+        sg_state.isPaused = NO;
+        sg_state.options.repeatingContext = YES;
+        check(!SGQueueEndTimeText(sg_state, now), @"no estimate while repeating");
+        sg_state.options.repeatingContext = NO;
         report(@[]);
         check(!enabled || [duration.text isEqualToString:@"Queue is empty"], @"empty queue");
         report(@[a, [SPTPlayerTrack new]]);
         check(!enabled || [duration.text isEqualToString:@"At least 5 min in queue"], @"partial duration stays a lower bound");
+        check(!SGQueueEndTimeText(sg_state, now), @"no estimate for a partial duration");
         report(@[a, b]);
         SGHarnessTap(self.window, centerInWindow(album));
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
@@ -235,7 +270,8 @@ static CGPoint centerInWindow(UIView *v) {
             check(sg_menus == 1, @"the menu button keeps its own action");
             check(!enabled || [sg_submissions.firstObject.absoluteString isEqual:@"spotify:track:5673WA8EEUSPx1ir26lhGW"], @"album row uses its track URI");
             check(!enabled || [sg_submissions.lastObject.absoluteString isEqual:@"spotify:track:1234567890ABCDEFGHIJKL"], @"playlist row uses its track URI");
-            check(!enabled || [duration.text isEqualToString:@"About 15 min in queue"], @"duration updates after an add");
+            check(!enabled || endTime || [duration.text isEqualToString:@"About 15 min in queue"], @"duration updates after an add");
+            check(!endTime || [duration.text hasPrefix:@"Ends around "], @"end time returns after a complete report");
             check(sg_reshuffles == (enabled ? 1 : 0) && (!enabled || sg_state.future.firstObject == b), @"reshuffle changes upcoming order");
             check([sg_currentTrack isEqualToString:@"Midnight City"], @"queue operations keep the current track");
             self.submissions.text = [NSString stringWithFormat:@"Queued by tapping: %lu", (unsigned long)sg_submissions.count];

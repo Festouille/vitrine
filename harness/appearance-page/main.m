@@ -137,6 +137,31 @@ static NSInteger hex(NSString *text) {
         [table.delegate tableView:table didSelectRowAtIndexPath:[self pathFrom:value]];
     } else if ([verb isEqualToString:@"home-gradient"]) {
         [self.nav pushViewController:SGHomeGradientPage() animated:NO];
+    } else if ([verb isEqualToString:@"gradient-preview-check"]) {
+        BOOL shown = [table.tableFooterView.accessibilityIdentifier isEqualToString:@"spotifyglass.home.gradientPreview"];
+        NSAssert(shown == [value isEqualToString:@"on"], @"unexpected gradient preview visibility");
+        if (shown) {
+            NSArray<CALayer *> *layers = table.tableFooterView.subviews.firstObject.layer.sublayers;
+            CAGradientLayer *wash = (CAGradientLayer *)layers.firstObject;
+            NSAssert([wash isKindOfClass:CAGradientLayer.class] && wash.colors.count == 3 && CGRectGetHeight(wash.frame) > 0,
+                     @"preview has a visible gradient");
+            const CGFloat *components = CGColorGetComponents((__bridge CGColorRef)wash.colors.firstObject);
+            uint32_t rgb = SGHomeGradientRGB(-1);
+            NSAssert(lround(components[0] * 255) == ((rgb >> 16) & 255) &&
+                     lround(components[1] * 255) == ((rgb >> 8) & 255) &&
+                     lround(components[2] * 255) == (rgb & 255),
+                     @"preview uses the saved tint and strength");
+        }
+        NSLog(@"[harness] Home gradient preview: %@ as expected", value);
+    } else if ([verb isEqualToString:@"gradient-preview-toggle"]) {
+        NSMutableArray *switches = [NSMutableArray array];
+        [table scrollToRowAtIndexPath:[self pathFrom:@"0.4"] atScrollPosition:UITableViewScrollPositionMiddle animated:NO];
+        [table layoutIfNeeded];
+        findViews([table cellForRowAtIndexPath:[self pathFrom:@"0.4"]], UISwitch.class, switches);
+        UISwitch *toggle = switches.firstObject;
+        NSAssert(toggle, @"missing gradient preview switch");
+        toggle.on = !toggle.on;
+        [toggle sendActionsForControlEvents:UIControlEventValueChanged];
     } else if ([verb isEqualToString:@"tint-row"]) {
         NSInteger index = SGHomeChoiceValue(SGHomeChoiceTint);
         UITableViewCell *cell = [table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:index inSection:0]];

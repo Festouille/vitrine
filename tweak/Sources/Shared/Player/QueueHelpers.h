@@ -5,3 +5,4 @@
 #define SGKeyQueueReshuffle @"spotifyglass.queue.reshuffle"
 
 NSString *SGQueueDurationText(SPTPlayerState *state);
+NSString *SGQueueEndTimeText(SPTPlayerState *state, NSDate *now);

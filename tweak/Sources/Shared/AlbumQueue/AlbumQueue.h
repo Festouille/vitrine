@@ -1,10 +1,6 @@
-#import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import "AlbumQueueContext.h"
 @class UIView, UIViewController;
-BOOL SGAlbumQueueIsAlbumURI(NSString *uri);
-BOOL SGIsPlaylistURI(NSString *uri);
-BOOL SGIsValidEntityURI(NSString *uri);
-NSString *SGSanitizeEntityURI(NSString *raw);
 
 // The confirmation notice shown under the Dynamic Island.
 @interface SGAlbumQueueNotice : UIView
@@ -20,5 +16,3 @@ void SGAlbumQueueMarkSource(UIView *view);
 void SGAlbumQueueInstall(UIViewController *menu);
 // Resolves the album, then uses Spotify's bulk queue command. Completion is on main.
 void SGAlbumQueueAdd(NSString *uri, void (^done)(NSUInteger count, NSString *error));
-// Strict context response parser: order and repeated tracks are preserved; partial albums fail.
-NSArray<NSString *> *SGAlbumQueueTrackURIs(id context, NSString *uri, NSString **error);

@@ -395,6 +395,11 @@ static UIViewController *gatedPage(void) {
                 NSMutableArray<UILabel *> *labels = [NSMutableArray array];
                 findViews(cell.accessoryView, UILabel.class, labels);
                 NSString *text = [(UIListContentConfiguration *)cell.contentConfiguration text];
+                if (!text) {
+                    NSMutableArray<UILabel *> *contentLabels = [NSMutableArray array];
+                    findViews(cell.contentView, UILabel.class, contentLabels);
+                    text = contentLabels.firstObject.text ?: @"(untitled row)";
+                }
                 [rows addObject:labels.count ? [NSString stringWithFormat:@"%@ [%@]", text, labels.firstObject.text] : text];
             }
             NSLog(@"[harness] section %ld: %@", (long)section, [rows componentsJoinedByString:@", "]);
