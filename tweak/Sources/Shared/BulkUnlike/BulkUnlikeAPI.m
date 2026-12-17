@@ -28,13 +28,15 @@ id SGBulkUnlikeCollectionPlatform(void) {
     }
 }
 
+static const NSTimeInterval kMaxRetryAfterSeconds = 60.0;
+
 static NSTimeInterval retryDelayFromResponse(NSURLResponse *response) {
     if (![response isKindOfClass:NSHTTPURLResponse.class]) return 1.0;
     NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
     NSString *header = http.allHeaderFields[@"Retry-After"] ?: http.allHeaderFields[@"retry-after"];
     double secs = header.doubleValue;
     if (secs <= 0) secs = 1.0;
-    return MIN(secs, 10.0);
+    return secs;
 }
 
 @interface SGBulkUnlikeLiveClient : NSObject <SGBulkUnlikeBackend>
@@ -122,12 +124,16 @@ static NSTimeInterval retryDelayFromResponse(NSURLResponse *response) {
                 if (!strongSelf || strongSelf->_fetchToken != token) return;
                 strongSelf->_activeFetchTask = nil;
 
-                if (status == 429 && retries < 2) {
+                if (status == 429) {
                     NSTimeInterval delay = retryDelayFromResponse(response);
-                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                        [strongSelf fetchPageURL:urlString headers:headers token:token collected:collected seenIDs:seenIDs
-                                         retries:retries + 1 progress:progress completion:completion];
-                    });
+                    if (retries < 2 && delay <= kMaxRetryAfterSeconds) {
+                        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                            [strongSelf fetchPageURL:urlString headers:headers token:token collected:collected seenIDs:seenIDs
+                                             retries:retries + 1 progress:progress completion:completion];
+                        });
+                        return;
+                    }
+                    if (completion) completion(collected.count ? [collected copy] : nil, @"Spotify rate-limited requests. Try again in a moment.");
                     return;
                 }
 
@@ -235,13 +241,17 @@ static NSTimeInterval retryDelayFromResponse(NSURLResponse *response) {
                 if (!strongSelf || strongSelf->_removeToken != token) return;
                 strongSelf->_activeRemoveTask = nil;
 
-                if (status == 429 && retries < 2) {
+                if (status == 429) {
                     NSTimeInterval delay = retryDelayFromResponse(response);
-                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                        [strongSelf removeChunkAtIndex:index chunks:chunks headers:headers token:token
-                                            totalCount:totalCount removed:removed retries:retries + 1
-                                              progress:progress completion:completion];
-                    });
+                    if (retries < 2 && delay <= kMaxRetryAfterSeconds) {
+                        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                            [strongSelf removeChunkAtIndex:index chunks:chunks headers:headers token:token
+                                                totalCount:totalCount removed:removed retries:retries + 1
+                                                  progress:progress completion:completion];
+                        });
+                        return;
+                    }
+                    if (completion) completion(removed, totalCount - removed, @"Spotify rate-limited requests. Try again in a moment.");
                     return;
                 }
 
