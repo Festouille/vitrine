@@ -84,11 +84,13 @@ static NSTimeInterval retryDelayFromResponse(NSURLResponse *response) {
             }
             NSMutableArray<SGLikedTrack *> *collected = [NSMutableArray array];
             NSMutableSet<NSString *> *seenIDs = [NSMutableSet set];
+            NSMutableSet<NSString *> *visitedURLs = [NSMutableSet set];
             [self fetchPageURL:@"https://api.spotify.com/v1/me/tracks?limit=50&offset=0"
                        headers:headers
                          token:token
                      collected:collected
                        seenIDs:seenIDs
+                   visitedURLs:visitedURLs
                        retries:0
                       progress:progress
                     completion:completion];
@@ -101,15 +103,17 @@ static NSTimeInterval retryDelayFromResponse(NSURLResponse *response) {
                token:(NSUInteger)token
            collected:(NSMutableArray<SGLikedTrack *> *)collected
              seenIDs:(NSMutableSet<NSString *> *)seenIDs
+         visitedURLs:(NSMutableSet<NSString *> *)visitedURLs
              retries:(NSUInteger)retries
             progress:(void (^)(NSArray<SGLikedTrack *> *, NSUInteger))progress
           completion:(void (^)(NSArray<SGLikedTrack *> *, NSString *))completion {
     if (_fetchToken != token) return;
     NSURL *url = [NSURL URLWithString:urlString];
-    if (!url) {
+    if (!url || (retries == 0 && [visitedURLs containsObject:urlString])) {
         if (completion) completion([collected copy], nil);
         return;
     }
+    [visitedURLs addObject:urlString];
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
     req.HTTPMethod = @"GET";
     req.timeoutInterval = 15;
@@ -129,7 +133,7 @@ static NSTimeInterval retryDelayFromResponse(NSURLResponse *response) {
                     if (retries < 2 && delay <= kMaxRetryAfterSeconds) {
                         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                             [strongSelf fetchPageURL:urlString headers:headers token:token collected:collected seenIDs:seenIDs
-                                             retries:retries + 1 progress:progress completion:completion];
+                                         visitedURLs:visitedURLs retries:retries + 1 progress:progress completion:completion];
                         });
                         return;
                     }
@@ -162,9 +166,9 @@ static NSTimeInterval retryDelayFromResponse(NSURLResponse *response) {
                 NSUInteger total = MAX(page.total, collected.count);
                 if (progress) progress([collected copy], total);
 
-                if (page.nextURL.length && collected.count < 20000) {
+                if (page.nextURL.length && ![visitedURLs containsObject:page.nextURL]) {
                     [strongSelf fetchPageURL:page.nextURL headers:headers token:token collected:collected seenIDs:seenIDs
-                                     retries:0 progress:progress completion:completion];
+                                 visitedURLs:visitedURLs retries:0 progress:progress completion:completion];
                 } else {
                     if (completion) completion([collected copy], nil);
                 }
