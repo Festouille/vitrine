@@ -36,9 +36,11 @@ static void fillSelectionCell(UITableViewCell *cell, NSString *title, NSString *
 #pragma mark - Artist drill-down controller
 
 @interface SGBulkUnlikeArtistTracksController : UITableViewController
+@property (nonatomic, readonly) NSString *artistKey;
 - (instancetype)initWithGroup:(SGLikedArtistGroup *)group
                   selectedIDs:(NSMutableSet<NSString *> *)selectedIDs
                     onChanged:(dispatch_block_t)onChanged;
+- (void)updateGroup:(SGLikedArtistGroup *)group;
 @end
 
 @implementation SGBulkUnlikeArtistTracksController {
@@ -56,6 +58,20 @@ static void fillSelectionCell(UITableViewCell *cell, NSString *title, NSString *
     _onChanged = [onChanged copy];
     self.title = group.artistName;
     return self;
+}
+
+- (NSString *)artistKey {
+    return _group.artistKey;
+}
+
+- (void)updateGroup:(SGLikedArtistGroup *)group {
+    if (!group) return;
+    _group = group;
+    self.title = group.artistName;
+    if (self.isViewLoaded) {
+        [self updateToggleAllButton];
+        [self.tableView reloadData];
+    }
 }
 
 - (void)viewDidLoad {
@@ -388,6 +404,16 @@ static void fillSelectionCell(UITableViewCell *cell, NSString *title, NSString *
     _allArtists = SGBulkUnlikeGroupByArtist(_allTracks);
     _filteredTracks = SGBulkUnlikeFilterTracks(_allTracks, _searchQuery);
     _filteredArtists = SGBulkUnlikeFilterArtists(_allArtists, _searchQuery);
+    UIViewController *top = self.navigationController.topViewController;
+    if ([top isKindOfClass:SGBulkUnlikeArtistTracksController.class]) {
+        SGBulkUnlikeArtistTracksController *detail = (SGBulkUnlikeArtistTracksController *)top;
+        for (SGLikedArtistGroup *group in _allArtists) {
+            if ([group.artistKey isEqualToString:detail.artistKey]) {
+                [detail updateGroup:group];
+                break;
+            }
+        }
+    }
 }
 
 - (void)startFetch {
