@@ -13,6 +13,8 @@ xcrun -sdk iphonesimulator clang -target arm64-apple-ios17.4-simulator -fobjc-ar
     -Wno-deprecated-declarations "$HERE/main.m" "$HERE/../scene.m" "$HERE/../tabbar/touch.m" \
     "$OUT/gen/Native_Player_QueueDuration.m" "$OUT/gen/Redesigned_NowPlaying_QueueDuration.m" \
     "$OUT/gen/Shared_Player_TapToQueue.m" "$SRC/Shared/Player/QueueHelpers.m" "$SRC/Shared/Player/QueueReshuffle.m" \
+    "$SRC/Shared/Player/ABLoop.m" \
+    "$SRC/Settings/SGLocalize.m" "$SRC/Settings/SGStrings_fr.m" "$SRC/Settings/SGStrings_es.m" "$SRC/Settings/SGStrings_tr.m" \
     "$SRC/Core/SGFlagForce.m" "$SRC/Core/SGPrefs.m" "$SRC/Core/SGUIMode.m" "$SRC/Core/SGLog.m" "$SRC/Core/SGViewTree.m" \
     -framework UIKit -framework IOKit -framework QuartzCore -framework CoreGraphics -framework Foundation \
     -o "$APP/QueueHelpers"

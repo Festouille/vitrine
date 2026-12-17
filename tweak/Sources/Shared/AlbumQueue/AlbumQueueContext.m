@@ -1,4 +1,4 @@
-#import "AlbumQueue.h"
+#import "AlbumQueueContext.h"
 
 static BOOL validURI(NSString *uri, NSString *prefix) {
     if (![uri isKindOfClass:NSString.class] || ![uri hasPrefix:prefix] || uri.length != prefix.length + 22) return NO;

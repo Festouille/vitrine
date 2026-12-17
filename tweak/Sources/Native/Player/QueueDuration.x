@@ -5,11 +5,16 @@
 @interface SGQueueDurationLabel : UILabel <SGPlayerStateObserver>
 @end
 
+static NSString *queueLabelText(SPTPlayerState *state) {
+    NSString *endTime = SGHidden(SGKeyQueueEndTime) ? SGQueueEndTimeText(state, NSDate.date) : nil;
+    return endTime ?: SGQueueDurationText(state);
+}
+
 @implementation SGQueueDurationLabel
 - (void)playerStateDidChange:(SPTPlayerState *)state {}
 - (void)playerStateDidReport:(SPTPlayerState *)state {
     if (!self.window) return;
-    NSString *duration = SGQueueDurationText(state);
+    NSString *duration = queueLabelText(state);
     if (![self.text isEqualToString:duration]) self.text = duration;
 }
 @end
@@ -30,7 +35,7 @@ static char kDurationLabel;
         label.textAlignment = NSTextAlignmentCenter;
         label.textColor = UIColor.secondaryLabelColor;
         label.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-        label.text = SGQueueDurationText(SGPlayerState());
+        label.text = queueLabelText(SGPlayerState());
         [controller.view addSubview:label];
         UILayoutGuide *safe = controller.view.safeAreaLayoutGuide;
         [NSLayoutConstraint activateConstraints:@[

@@ -188,10 +188,15 @@ UIViewController *SGPlayerSettingsPage(void) {
         SGOptionRow(@"A–B Loop", @"Repeat part of a track from the Now Playing menu", SGKeyABLoop),
         rememberRepeat,
     ])];
+    NSString *durationKey = native ? SGKeyQueueDuration : SGRKeyQueueDuration;
+    SGModRow *queueEndTime = SGOptionRow(@"Queue end time", @"Show an estimated end time instead of the duration while playing",
+                                        native ? SGKeyQueueEndTime : SGRKeyQueueEndTime);
+    queueEndTime.waitsOn = durationKey;
     [sections addObject:SGNotedSection(@"Queue helpers", @[
         SGOptionRow(@"Reshuffle button", @"Show Spotify’s Reshuffle action when the queue supports it", SGKeyQueueReshuffle),
         SGOptionRow(@"Tap to queue", @"Add supported songs to the queue instead of playing them", SGKeyTapToQueue),
-        SGOptionRow(@"Queue duration", @"Show the total time of upcoming tracks", native ? SGKeyQueueDuration : SGRKeyQueueDuration),
+        SGOptionRow(@"Queue duration", @"Show the total time of upcoming tracks", durationKey),
+        queueEndTime,
     ], SGRestartNote)];
 
     [sections addObject:SGNotedSection(@"Lossless", @[

@@ -2,6 +2,7 @@
 // clock of the harness's own: the lines are whatever main.m keeps, the position runs from the launch
 // line's -at at -rate, and holds at -pauseAt for -holdFor seconds before it runs on.
 #import <UIKit/UIKit.h>
+#import "Headers/SPTPlayer.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 
@@ -88,6 +89,11 @@ void SGLyricsTranslateWithAI(NSString *trackID, NSArray<SGKaraokeLine *> *lines,
 + (void)translate:(NSArray<NSString *> *)lines to:(NSString *)languageTag done:(void (^)(NSArray<NSString *> *, NSString *))done {
     [self answer:lines as:@"iPhone: " done:done];
 }
++ (void)openTranslateSettings {}
++ (void)translate:(NSArray<NSString *> *)lines to:(NSString *)languageTag from:(UIView *)view
+              done:(void (^)(NSArray<NSString *> *, NSString *))done {
+    [self translate:lines to:languageTag done:done];
+}
 // A batch at a time, as the model works: the first half shows a second before the rest.
 + (void)translateWithAppleIntelligence:(NSArray<NSString *> *)lines to:(NSString *)languageTag song:(NSString *)song progress:(void (^)(NSArray<NSString *> *))progress
                                   done:(void (^)(NSArray<NSString *> *, NSString *))done {
@@ -116,15 +122,26 @@ void SGLyricsDeleteSavedTranslation(NSString *track, NSString *language) {
 @end
 @implementation SGHarnessTrack
 @end
-id SGKaraokeTrackFor(NSString *trackID) {
+SPTPlayerTrack *SGKaraokeTrackFor(NSString *trackID) {
     SGHarnessTrack *track = [SGHarnessTrack new];
     track.trackTitle = [NSUserDefaults.standardUserDefaults stringForKey:@"title"];
     track.artistName = [NSUserDefaults.standardUserDefaults stringForKey:@"artist"];
-    return track;
+    return (SPTPlayerTrack *)track;
 }
-// lyrics-page links the real Settings/ framework, which has both.
+// lyrics-page links real settings and its own page and player fixtures.
 #ifndef SG_HARNESS_SETTINGS
 id SGChoiceRow(NSString *title, NSString *subtitle, NSString *key, NSArray *choices, NSInteger fallback) { return nil; }
+id SGMenuRow(NSString *title, NSArray *choices, NSString *(^value)(void), void (^chosen)(NSInteger index)) { return nil; }
+id SGOptionRow(NSString *title, NSString *subtitle, NSString *key) { return nil; }
+id SGSwitchRow(NSString *title, NSString *subtitle, NSString *key) { return nil; }
+id SGStatActionRow(NSString *title, NSString *subtitle, NSString *(^value)(void), void (^action)(void)) { return nil; }
+void SGOpenModSettings(UIView *source) {}
+SPTPlayerState *SGPlayerState(void) { return nil; }
+BOOL SGSingButtonShown(void) { return NO; }
+BOOL SGKaraokeInAnotherLanguage(NSArray<SGKaraokeLine *> *lines, NSString *language) { return NO; }
+NSString *SGLyricsErrorTitle(NSString *error) { return @"Translation unavailable"; }
+__weak UIView *sgr_sheetChromeRoot = nil;
+void SGRWatchSheetPaint(UIView *root) {}
 UIViewController *SGTopController(void) {
     UIWindowScene *scene = (UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject;
     UIViewController *top = scene.windows.firstObject.rootViewController;

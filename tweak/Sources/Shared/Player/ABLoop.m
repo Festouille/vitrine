@@ -88,13 +88,19 @@ static BOOL matchesPlayback(SPTPlayerState *state, NSString *uri, id identifier)
 
 @end
 
+static SGABLoop *loop;
+
 static NSString *timeLabel(double seconds) {
     NSInteger whole = (NSInteger)seconds;
     return [NSString stringWithFormat:@"%ld:%02ld", (long)(whole / 60), (long)(whole % 60)];
 }
 
+BOOL SGABLoopIsActive(SPTPlayerState *state) {
+    return loop.timer.isValid && SGFlag(SGKeyABLoop, NO) &&
+        matchesPlayback(state, loop.uri, loop.playbackIdentifier);
+}
+
 UIMenu *SGABLoopMenu(void) {
-    static SGABLoop *loop;
     if (!SGFlag(SGKeyABLoop, NO)) {
         [loop clear];
         return nil;

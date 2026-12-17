@@ -1,5 +1,5 @@
 #import <Foundation/Foundation.h>
-#import "Shared/AlbumQueue/AlbumQueue.h"
+#import "Shared/AlbumQueue/AlbumQueueContext.h"
 static int checks;
 static void check(BOOL ok, NSString *name) {
     checks++;

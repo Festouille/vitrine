@@ -19,47 +19,10 @@
 #import "Native/Appearance/Repaint.h"
 #import "Home.h"
 
-// Color level behind the header before it starts to go, and color above the content as well, for
-// the rubber band of an overscroll to pull down into.
-static const CGFloat kLevelHeight = 52;
+// Color above the content for the rubber band of an overscroll to pull down into.
 static const CGFloat kOverscroll = 600;
 
-// Each table is indexed by the choice of the same name in HomeGradientChoices.m and is as long as
-// that list of names.
-//
-// Sampled off the design: #0B4110 at the top of the screen, level behind the header, gone by 390pt,
-// which is Medium at Medium. The other seven colors are that one taken around the wheel.
-static const uint32_t kTints[] = {0x0B4110, 0x0B4138, 0x0B2B41, 0x160B41, 0x330B41, 0x410B2E, 0x410B10, 0x412A0B};
-static const CGFloat kStrengths[] = {0.62, 1.0, 1.45};
-// 0 stands for the whole screen, which is only known once the page has been laid out.
-static const CGFloat kHeights[] = {260, 390, 560, 0};
-
-#define SGCount(table) (sizeof(table) / sizeof((table)[0]))
-
 static char kGradientKey, kStrippedKey;
-
-static NSUInteger clamp(NSInteger index, NSUInteger count) {
-    if (index < 0) return 0;
-    return (NSUInteger)index >= count ? count - 1 : (NSUInteger)index;
-}
-
-static UIColor *unpacked(uint32_t rgb) {
-    return [UIColor colorWithRed:((rgb >> 16) & 0xFF) / 255.0
-                           green:((rgb >> 8) & 0xFF) / 255.0
-                            blue:(rgb & 0xFF) / 255.0
-                           alpha:1];
-}
-
-// Strength is the color itself taken up or down rather than its alpha, so that Subtle stays as
-// saturated as Bold instead of washing out into the page behind it.
-static uint32_t strengthened(uint32_t rgb, CGFloat factor) {
-    uint32_t out = 0;
-    for (int shift = 16; shift >= 0; shift -= 8) {
-        uint32_t channel = (uint32_t)round(MIN(255.0, ((rgb >> shift) & 0xFF) * factor));
-        out |= channel << shift;
-    }
-    return out;
-}
 
 // A view of its own, so the wash follows the page's layout passes instead of animating itself
 // through CoreAnimation whenever the inset changes.
@@ -82,11 +45,7 @@ static uint32_t strengthened(uint32_t rgb, CGFloat factor) {
     if (color == _color && span == _span) return;
     _color = color;
     _span = span;
-    UIColor *tint = unpacked(color);
-    CGFloat total = kOverscroll + span;
-    CAGradientLayer *gradient = (CAGradientLayer *)self.layer;
-    gradient.colors = @[(id)tint.CGColor, (id)tint.CGColor, (id)[tint colorWithAlphaComponent:0].CGColor];
-    gradient.locations = @[@0, @((kOverscroll + kLevelHeight) / total), @1];
+    SGPaintHomeGradient((CAGradientLayer *)self.layer, color, span, kOverscroll);
 }
 
 @end
@@ -127,12 +86,8 @@ static void layoutGradient(UIScrollView *list) {
     if (sg_homeRoot != list) sg_homeRoot = list;
     stripCells(list);
 
-    CGFloat height = kHeights[clamp(SGHomeChoiceValue(SGHomeChoiceHeight), SGCount(kHeights))];
-    CGFloat span = height > 0 ? height : list.bounds.size.height;
-    NSInteger artwork = SGArtworkAccentColorRGB();
-    uint32_t tint = artwork < 0 ? kTints[clamp(SGHomeChoiceValue(SGHomeChoiceTint), SGCount(kTints))]
-                               : strengthened((uint32_t)artwork, 0x41 / (255.0 * 0.96));
-    uint32_t color = strengthened(tint, kStrengths[clamp(SGHomeChoiceValue(SGHomeChoiceStrength), SGCount(kStrengths))]);
+    CGFloat span = SGHomeGradientSpan(list.bounds.size.height);
+    uint32_t color = SGHomeGradientRGB(SGArtworkAccentColorRGB());
 
     CGRect frame = CGRectMake(0, -kOverscroll - list.adjustedContentInset.top,
                               list.bounds.size.width, kOverscroll + span);
