@@ -180,6 +180,8 @@ static CGPoint centerInWindow(UIView *v) {
     sg_state.options = [SPTPlayerOptions new];
     sg_submissions = [NSMutableArray array];
     SPTPlayerTrack *a = [SPTPlayerTrack new], *b = [SPTPlayerTrack new];
+    a.URI = @"spotify:track:first";
+    b.URI = @"spotify:track:second";
     a.metadata = (id)@{@"duration": @300000};
     b.metadata = @{@"duration": @"240000"};
     report(@[a, b]);
@@ -247,10 +249,12 @@ static CGPoint centerInWindow(UIView *v) {
                                                             dateStyle:NSDateFormatterNoStyle timeStyle:NSDateFormatterShortStyle];
         check([SGQueueEndTimeText(sg_state, now) isEqualToString:[@"Ends around " stringByAppendingString:expected]],
               @"end time includes the rest of the current track");
+        sg_state.track = [SPTPlayerTrack new];
+        sg_state.track.URI = @"spotify:episode:current";
         sg_state.playbackSpeed = 2;
-        expected = [NSDateFormatter localizedStringFromDate:[now dateByAddingTimeInterval:360]
+        expected = [NSDateFormatter localizedStringFromDate:[now dateByAddingTimeInterval:630]
                                                   dateStyle:NSDateFormatterNoStyle timeStyle:NSDateFormatterShortStyle];
-        check([SGQueueEndTimeText(sg_state, now) hasSuffix:expected], @"end time accounts for speed");
+        check([SGQueueEndTimeText(sg_state, now) hasSuffix:expected], @"podcast speed applies only to the current item");
         sg_state.playbackSpeed = 1;
         sg_state.isPaused = YES;
         report(@[a, b]);

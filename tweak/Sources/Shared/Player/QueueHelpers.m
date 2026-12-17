@@ -52,7 +52,7 @@ NSString *SGQueueEndTimeText(SPTPlayerState *state, NSDate *now) {
 
     NSUInteger known;
     double milliseconds = queueMilliseconds(future, &known);
-    double seconds = (MAX(0, duration - position) + milliseconds / 1000.0) / speed;
+    double seconds = MAX(0, duration - position) / speed + milliseconds / 1000.0;
     if (known != future.count || !isfinite(seconds)) return nil;
 
     NSString *time = [NSDateFormatter localizedStringFromDate:[now dateByAddingTimeInterval:seconds]
