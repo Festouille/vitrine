@@ -1,7 +1,9 @@
 #import <UIKit/UIKit.h>
 #import "Core/SGFlagForce.h"
+#import "Core/SGPrefs.h"
 #import "Core/SGUIMode.h"
 #import "Core/SGViewTree.h"
+#import "Shared/Player/ABLoop.h"
 #import "Shared/Player/QueueHelpers.h"
 
 void SGHarnessTap(UIWindow *window, CGPoint point);
@@ -24,12 +26,13 @@ void SGHarnessTap(UIWindow *window, CGPoint point);
 
 @interface SPTPlayerState ()
 @property (nonatomic, readwrite) NSArray *future;
+@property (nonatomic, readwrite) SPTPlayerTrack *track;
 @property (nonatomic, readwrite) BOOL isPaused, isPlaying, isLoading;
 @property (nonatomic, readwrite) double position, playbackSpeed, duration;
 @property (nonatomic, readwrite) SPTPlayerOptions *options;
 @end
 @implementation SPTPlayerState
-@dynamic track, sleepTimer, contextURI, positionAsOfTimestamp, timestamp, reverse;
+@dynamic sleepTimer, contextURI, positionAsOfTimestamp, timestamp, reverse;
 @end
 
 @interface SPTPlayerOptions ()
@@ -67,6 +70,12 @@ static NSUInteger sg_plays, sg_menus, sg_reshuffles, sg_checks, sg_failures;
 
 SPTPlayerState *SGPlayerState(void) { return sg_state; }
 id SGPlayer(void) { return sg_state; }
+NSString *SGURIString(id uri) {
+    if ([uri isKindOfClass:NSString.class]) return uri;
+    if ([uri isKindOfClass:NSURL.class]) return ((NSURL *)uri).absoluteString;
+    return nil;
+}
+
 void SGAddPlayerStateObserver(id<SGPlayerStateObserver> observer) {
     if (!sg_observers) sg_observers = [NSHashTable weakObjectsHashTable];
     [sg_observers addObject:observer];
@@ -93,6 +102,12 @@ static void check(BOOL result, NSString *name) {
         sg_failures++;
         printf("FAIL: %s\n", name.UTF8String);
     }
+}
+
+static void invokeAction(UIAction *action) {
+    UIControl *control = [UIControl new];
+    [control addAction:action forControlEvents:UIControlEventPrimaryActionTriggered];
+    [control sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
 }
 
 static UILabel *label(UIView *parent, NSString *text, UIFont *font, UIColor *color, CGRect frame) {
@@ -245,6 +260,20 @@ static CGPoint centerInWindow(UIView *v) {
         sg_state.options.repeatingContext = YES;
         check(!SGQueueEndTimeText(sg_state, now), @"no estimate while repeating");
         sg_state.options.repeatingContext = NO;
+        sg_state.track = [SPTPlayerTrack new];
+        sg_state.track.URI = @"spotify:track:current";
+        SGSetEnabled(SGKeyABLoop, YES);
+        invokeAction((UIAction *)SGABLoopMenu().children[0]);
+        check(SGQueueEndTimeText(sg_state, now) != nil, @"setting only A keeps the estimate");
+        sg_state.position = 80;
+        invokeAction((UIAction *)SGABLoopMenu().children[1]);
+        report(@[a, b]);
+        check(!SGQueueEndTimeText(sg_state, now), @"no estimate with an active A–B loop");
+        check(!enabled || [duration.text isEqualToString:@"About 9 min in queue"], @"an active A–B loop shows the duration");
+        invokeAction((UIAction *)SGABLoopMenu().children[2]);
+        check(SGQueueEndTimeText(sg_state, now) != nil, @"clearing the loop restores the estimate");
+        SGSetEnabled(SGKeyABLoop, NO);
+        sg_state.position = 60;
         report(@[]);
         check(!enabled || [duration.text isEqualToString:@"Queue is empty"], @"empty queue");
         report(@[a, [SPTPlayerTrack new]]);

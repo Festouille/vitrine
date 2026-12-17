@@ -1,4 +1,5 @@
 #import "QueueHelpers.h"
+#import "ABLoop.h"
 #import "Settings/SGLocalize.h"
 #import <math.h>
 
@@ -44,7 +45,7 @@ NSString *SGQueueEndTimeText(SPTPlayerState *state, NSDate *now) {
     NSArray *future = upcoming(state);
     if (!future.count || !state.isPlaying || state.isPaused || state.isLoading) return nil;
     SPTPlayerOptions *options = state.options;
-    if (!options || options.repeatingContext || options.repeatingTrack) return nil;
+    if (!options || options.repeatingContext || options.repeatingTrack || SGABLoopIsActive(state)) return nil;
 
     double position = state.position, duration = state.duration, speed = state.playbackSpeed;
     if (!isfinite(position) || position < 0 || !isfinite(duration) || duration <= 0 || !isfinite(speed) || speed <= 0) return nil;
